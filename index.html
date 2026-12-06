@@ -239,6 +239,8 @@
         ]
       }
     ];
+    const SAVE_KEY = "brine-brass-progress-v1";
+    let saveData = loadProgress();
     let activeRig = null;
     let warpNotice = 0;
     let audioContext = null;
@@ -251,8 +253,8 @@
       const key = event.key.toLowerCase();
       if (gameState.mode === "title") {
         event.preventDefault();
-        if (key === "arrowleft" || key === "a") gameState.selectedLevel = (gameState.selectedLevel + levels.length - 1) % levels.length;
-        if (key === "arrowright" || key === "d") gameState.selectedLevel = (gameState.selectedLevel + 1) % levels.length;
+        if (key === "arrowleft" || key === "a") gameState.selectedLevel = (gameState.selectedLevel + saveData.unlockedLevels - 1) % saveData.unlockedLevels;
+        if (key === "arrowright" || key === "d") gameState.selectedLevel = (gameState.selectedLevel + 1) % saveData.unlockedLevels;
         if (key === "enter" || event.code === "Space") startLevel(gameState.selectedLevel);
         return;
       }
@@ -517,21 +519,23 @@
         for (let i = 0; i < levels.length; i++) {
           const x = 70 + i * 164;
           const selected = i === gameState.selectedLevel;
+          const unlocked = i < saveData.unlockedLevels;
           ctx.fillStyle = selected ? "rgba(52, 83, 79, .96)" : "rgba(16, 34, 39, .92)";
-          ctx.strokeStyle = selected ? "#f0d48b" : "#6f8a7f";
+          ctx.strokeStyle = selected ? "#f0d48b" : unlocked ? "#6f8a7f" : "#42544f";
           ctx.lineWidth = selected ? 2 : 1;
           ctx.fillRect(x, 240, 150, 126);
           ctx.strokeRect(x, 240, 150, 126);
           ctx.fillStyle = "#f0d48b";
           ctx.font = "bold 12px Trebuchet MS, sans-serif";
           ctx.fillText("COVE 0" + (i + 1), x + 75, 265);
-          ctx.fillStyle = "#dce6d7";
+          ctx.fillStyle = unlocked ? "#dce6d7" : "#71817b";
           ctx.font = "12px Trebuchet MS, sans-serif";
           ctx.fillText(levels[i].name, x + 75, 294);
-          ctx.fillStyle = "#9bb2a8";
+          ctx.fillStyle = unlocked ? "#9bb2a8" : "#68766f";
           ctx.font = "10px Trebuchet MS, sans-serif";
           ctx.fillText(levels[i].rigs.length + " STAR " + (levels[i].rigs.length === 1 ? "RIG" : "RIGS"), x + 75, 321);
-          ctx.fillText(selected ? "SELECTED" : "CLICK TO SELECT", x + 75, 346);
+          const best = saveData.bestTimes[i] === null ? "NO BEST" : Math.floor(saveData.bestTimes[i]) + "s BEST";
+          ctx.fillText(unlocked ? best + " · " + saveData.starRatings[i] + "★" : "LOCKED", x + 75, 341);
         }
         ctx.fillStyle = "#f0d48b";
         ctx.font = "bold 14px Trebuchet MS, sans-serif";
@@ -1267,6 +1271,7 @@
     }
 
     function startLevel(index) {
+      if (index >= saveData.unlockedLevels) return;
       gameState.selectedLevel = index;
       loadLevel(index);
       gameState.mode = "playing";
@@ -1284,7 +1289,7 @@
       if (gameState.mode === "title") {
         if (y >= 240 && y <= 370) {
           const index = Math.floor((x - 70) / 164);
-          if (index >= 0 && index < levels.length) gameState.selectedLevel = index;
+          if (index >= 0 && index < saveData.unlockedLevels) gameState.selectedLevel = index;
         } else if (y >= 390 && y <= 470) startLevel(gameState.selectedLevel);
       } else if (gameState.mode === "paused") {
         if (y >= 250 && y <= 290) gameState.mode = "playing";
@@ -1334,6 +1339,50 @@
     function awardRoomStars() {
       const par = levels[gameState.levelIndex].parTime;
       gameState.roomRating = gameState.roomElapsed <= par * 0.7 ? 3 : gameState.roomElapsed <= par ? 2 : 1;
+      const index = gameState.levelIndex;
+      saveData.bestTimes[index] = saveData.bestTimes[index] === null
+        ? gameState.roomElapsed
+        : Math.min(saveData.bestTimes[index], gameState.roomElapsed);
+      saveData.starRatings[index] = Math.max(saveData.starRatings[index], gameState.roomRating);
+      saveData.unlockedLevels = Math.max(saveData.unlockedLevels, Math.min(levels.length, index + 2));
+      saveProgress();
+    }
+
+    function loadProgress() {
+      const defaults = {
+        unlockedLevels: 1,
+        bestTimes: Array(levels.length).fill(null),
+        starRatings: Array(levels.length).fill(0)
+      };
+      try {
+        const stored = window.localStorage.getItem(SAVE_KEY);
+        if (!stored) return defaults;
+        const parsed = JSON.parse(stored);
+        if (!parsed || typeof parsed !== "object") throw new TypeError("Save data must be an object");
+        const unlockedLevels = Number.isInteger(parsed.unlockedLevels)
+          ? Math.max(1, Math.min(levels.length, parsed.unlockedLevels))
+          : defaults.unlockedLevels;
+        const bestTimes = Array.from({ length: levels.length }, (_, i) =>
+          Number.isFinite(parsed.bestTimes && parsed.bestTimes[i]) ? parsed.bestTimes[i] : null
+        );
+        const starRatings = Array.from({ length: levels.length }, (_, i) =>
+          Number.isInteger(parsed.starRatings && parsed.starRatings[i])
+            ? Math.max(0, Math.min(3, parsed.starRatings[i]))
+            : 0
+        );
+        return { unlockedLevels, bestTimes, starRatings };
+      } catch (error) {
+        console.warn("Could not load saved game progress:", error);
+        return defaults;
+      }
+    }
+
+    function saveProgress() {
+      try {
+        window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+      } catch (error) {
+        console.warn("Could not save game progress:", error);
+      }
     }
 
     function isSoftLocked() {
