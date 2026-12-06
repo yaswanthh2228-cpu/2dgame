@@ -125,6 +125,7 @@
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
     let previousTime = 0;
     let dt = 0;
+    let screenShake = 0;
 
     function update(delta) {
       gameState.tideTimer = (gameState.tideTimer + delta) % gameState.tidePeriod;
@@ -154,6 +155,7 @@
         particle.y += particle.vy * delta;
         if (particle.life <= 0) particles.splice(i, 1);
       }
+      screenShake = Math.max(0, screenShake - delta * 28);
       const speed = Math.hypot(player.vx, player.vy);
       if (speed > 245) {
         player.vx = player.vx / speed * 245;
@@ -166,6 +168,8 @@
     }
 
     function render() {
+      ctx.save();
+      if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
       const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
       gradient.addColorStop(0, "#123a43");
       gradient.addColorStop(1, "#0b242e");
@@ -233,6 +237,7 @@
       }
       ctx.globalAlpha = 1;
       drawPlayer();
+      ctx.restore();
     }
 
     function spawnParticle(x, y, color, life, size) {
@@ -250,11 +255,15 @@
       const top = player.radius + 46;
       const bottom = HEIGHT - player.radius;
       if (player.x < left || player.x > right) {
+        const nx = player.x < left ? 1 : -1;
         player.x = Math.max(left, Math.min(right, player.x));
+        if (player.vx * nx < 0) collisionFeedback(nx, 0, player.vx * nx);
         player.vx *= -0.38;
       }
       if (player.y < top || player.y > bottom) {
+        const ny = player.y < top ? 1 : -1;
         player.y = Math.max(top, Math.min(bottom, player.y));
+        if (player.vy * ny < 0) collisionFeedback(0, ny, player.vy * ny);
         player.vy *= -0.38;
       }
       for (const stack of seaStacks) {
@@ -269,6 +278,7 @@
           player.y += ny * overlap;
           const towardRock = player.vx * nx + player.vy * ny;
           if (towardRock < 0) {
+            collisionFeedback(nx, ny, towardRock);
             player.vx -= 1.38 * towardRock * nx;
             player.vy -= 1.38 * towardRock * ny;
           }
@@ -301,11 +311,32 @@
           }
           const towardRock = player.vx * nx + player.vy * ny;
           if (towardRock < 0) {
+            collisionFeedback(nx, ny, towardRock);
             player.vx -= 1.25 * towardRock * nx;
             player.vy -= 1.25 * towardRock * ny;
           }
         }
       }
+    }
+
+    function collisionFeedback(nx, ny, incomingSpeed) {
+      const impact = Math.abs(incomingSpeed);
+      if (impact < 38) return;
+      const count = Math.min(9, Math.floor(impact / 38));
+      for (let i = 0; i < count; i++) {
+        const particle = {
+          x: player.x - nx * player.radius,
+          y: player.y - ny * player.radius,
+          color: i % 2 ? "#a7e8d8" : "#c3d6c3",
+          life: 0.48,
+          maxLife: 0.48,
+          size: 2 + Math.random() * 2,
+          vx: nx * (30 + Math.random() * 90) + (Math.random() - 0.5) * 55,
+          vy: ny * (30 + Math.random() * 90) + (Math.random() - 0.5) * 55
+        };
+        particles.push(particle);
+      }
+      screenShake = Math.max(screenShake, gameState.frictionMode === "zero" && impact > 145 ? Math.min(8, impact * 0.025) : 0);
     }
 
     function drawPlayer() {
