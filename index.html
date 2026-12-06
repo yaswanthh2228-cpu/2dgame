@@ -155,11 +155,13 @@
       rig.cutoutAngles = rig.stars.map((star) => Math.atan2(star.y, star.x) - rig.targetAngle);
     }
     let activeRig = null;
+    let warpNotice = 0;
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
       }
+      if (!event.repeat && event.key.toLowerCase() === "f") warpThroughPortal();
       keys.add(event.key.toLowerCase());
     });
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -170,6 +172,7 @@
     function update(delta) {
       gameState.tideTimer = (gameState.tideTimer + delta) % gameState.tidePeriod;
       gameState.tideLevel = (1 - Math.cos(gameState.tideTimer / gameState.tidePeriod * Math.PI * 2)) / 2;
+      warpNotice = Math.max(0, warpNotice - delta);
       const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
       const vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
       const magnitude = Math.hypot(horizontal, vertical) || 1;
@@ -314,6 +317,12 @@
       if (blockersAreActive()) {
         ctx.fillStyle = "#f0a879";
         ctx.fillText("SANDBARS EXPOSED · WHIRLPOOL GATES ACTIVE", 24, 69);
+      }
+      if (warpNotice > 0) {
+        ctx.fillStyle = "#bfeaff";
+        ctx.textAlign = "center";
+        ctx.fillText("STAR-WARP  ·  F", WIDTH / 2, HEIGHT - 48);
+        ctx.textAlign = "left";
       }
       drawPortals();
       if (gameState.frictionMode === "zero") {
@@ -488,8 +497,23 @@
     }
 
     function spawnPortal(rig) {
-      portals.push({ x: rig.x, y: rig.y, age: 0, sparkleTimer: 0 });
+      const linked = rigs.find((candidate) => candidate.id === rig.linkedRigId);
+      const warpExit = linked
+        ? { x: linked.x, y: linked.y + linked.outerRadius + 28 }
+        : { x: rig.x < WIDTH / 2 ? WIDTH - 72 : 72, y: rig.y };
+      portals.push({ x: rig.x, y: rig.y, age: 0, sparkleTimer: 0, warpExit });
       gameState.portalsOpened += 1;
+    }
+
+    function warpThroughPortal() {
+      const source = portals.find((portal) => Math.hypot(player.x - portal.x, player.y - portal.y) < 42);
+      if (!source) return;
+      player.x = source.warpExit.x;
+      player.y = source.warpExit.y;
+      player.vx = 0;
+      player.vy = 0;
+      resolveCollisions();
+      warpNotice = 1.5;
     }
 
     function drawPortals() {
