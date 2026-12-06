@@ -92,7 +92,8 @@
       tidePeriod: 52,
       tideLevel: 0,
       levelIndex: 0,
-      portalsOpened: 0
+      portalsOpened: 0,
+      roomElapsed: 0
     };
     const player = {
       x: WIDTH * 0.5,
@@ -173,6 +174,7 @@
       gameState.tideTimer = (gameState.tideTimer + delta) % gameState.tidePeriod;
       gameState.tideLevel = (1 - Math.cos(gameState.tideTimer / gameState.tidePeriod * Math.PI * 2)) / 2;
       warpNotice = Math.max(0, warpNotice - delta);
+      if (gameState.mode === "playing") gameState.roomElapsed += delta;
       const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
       const vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
       const magnitude = Math.hypot(horizontal, vertical) || 1;
@@ -276,9 +278,6 @@
       drawShoreline();
       drawEddies();
       drawSealWarnings();
-      ctx.fillStyle = "#cfb879";
-      ctx.font = "600 14px Trebuchet MS, sans-serif";
-      ctx.fillText("THE COVE — LOW MOON RISING", 24, 32);
       drawRigs();
       for (const rock of rockBumpers) {
         ctx.fillStyle = "#34423c";
@@ -305,19 +304,6 @@
         ctx.fill();
       }
       if (blockersAreActive()) drawTideBlockers();
-      ctx.fillStyle = gameState.frictionMode === "high" ? "#e5c782" : "#75e9e2";
-      ctx.textAlign = "right";
-      ctx.fillText(gameState.frictionMode === "high" ? "SILT GRIP" : "BRINE GLIDE", WIDTH - 24, 32);
-      ctx.fillStyle = "#b8cdbb";
-      ctx.fillText("PORTALS  " + gameState.portalsOpened + " / " + rigs.length, WIDTH - 24, 52);
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#b9d8c9";
-      ctx.font = "11px Trebuchet MS, sans-serif";
-      ctx.fillText("MOON TIDE  " + Math.round(gameState.tideLevel * 100) + "% RECEDING", 24, 52);
-      if (blockersAreActive()) {
-        ctx.fillStyle = "#f0a879";
-        ctx.fillText("SANDBARS EXPOSED · WHIRLPOOL GATES ACTIVE", 24, 69);
-      }
       if (warpNotice > 0) {
         ctx.fillStyle = "#bfeaff";
         ctx.textAlign = "center";
@@ -342,7 +328,96 @@
       }
       ctx.globalAlpha = 1;
       drawPlayer();
+      drawHud();
       ctx.restore();
+    }
+
+    function drawHud() {
+      ctx.fillStyle = "rgba(7, 18, 24, .88)";
+      ctx.fillRect(0, 0, WIDTH, 78);
+      ctx.strokeStyle = "rgba(211, 183, 117, .55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, 77);
+      ctx.lineTo(WIDTH, 77);
+      ctx.stroke();
+      ctx.fillStyle = "#e3c982";
+      ctx.font = "600 12px Trebuchet MS, sans-serif";
+      ctx.fillText("MOON TIDE", 24, 24);
+      ctx.fillStyle = "rgba(216, 228, 208, .2)";
+      ctx.fillRect(24, 39, 170, 7);
+      ctx.fillStyle = "#73c7bb";
+      ctx.fillRect(24, 39, 170 * gameState.tideLevel, 7);
+      ctx.strokeStyle = "#9dd9cb";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(24, 39, 170, 7);
+      const moonX = 204;
+      ctx.fillStyle = "#f0d998";
+      ctx.beginPath();
+      ctx.arc(moonX, 42, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#142a30";
+      ctx.beginPath();
+      ctx.arc(moonX + 9 * (1 - gameState.tideLevel), 39, 11 * (1 - gameState.tideLevel) + 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a9c1b6";
+      ctx.font = "10px Trebuchet MS, sans-serif";
+      ctx.fillText(Math.round(gameState.tideLevel * 100) + "% RECEDING", 24, 64);
+
+      const frictionColor = gameState.frictionMode === "high" ? "#e5c782" : "#75e9e2";
+      ctx.fillStyle = "rgba(26, 48, 52, .9)";
+      ctx.beginPath();
+      ctx.roundRect(286, 21, 174, 38, 18);
+      ctx.fill();
+      ctx.strokeStyle = frictionColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = frictionColor;
+      ctx.font = "bold 11px Trebuchet MS, sans-serif";
+      ctx.fillText("FRICTION MODE", 304, 36);
+      ctx.font = "bold 12px Trebuchet MS, sans-serif";
+      ctx.fillText(gameState.frictionMode === "high" ? "SILT GRIP" : "BRINE GLIDE", 304, 51);
+
+      ctx.fillStyle = "#e3c982";
+      ctx.font = "600 11px Trebuchet MS, sans-serif";
+      ctx.fillText("PORTALS", 508, 24);
+      for (let i = 0; i < rigs.length; i++) {
+        drawStarIcon(522 + i * 27, 45, 9, i < gameState.portalsOpened);
+      }
+
+      const minutes = Math.floor(gameState.roomElapsed / 60).toString().padStart(2, "0");
+      const seconds = Math.floor(gameState.roomElapsed % 60).toString().padStart(2, "0");
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#a9c1b6";
+      ctx.font = "10px Trebuchet MS, sans-serif";
+      ctx.fillText("ROOM TIME", WIDTH - 24, 26);
+      ctx.fillStyle = "#f0dfb0";
+      ctx.font = "bold 19px monospace";
+      ctx.fillText(minutes + ":" + seconds, WIDTH - 24, 52);
+      if (secondsUntilRouteSeals() <= 3 && !blockersAreActive()) {
+        ctx.fillStyle = "#ffb54d";
+        ctx.font = "bold 10px Trebuchet MS, sans-serif";
+        ctx.fillText("ROUTE SEALING SOON", WIDTH - 170, 69);
+      }
+      ctx.textAlign = "left";
+    }
+
+    function drawStarIcon(x, y, radius, lit) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const r = i % 2 === 0 ? radius : radius * 0.44;
+        const px = x + Math.cos(angle) * r;
+        const py = y + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = lit ? "#ffe28a" : "rgba(210, 221, 202, .14)";
+      ctx.strokeStyle = lit ? "#fff0b0" : "#809188";
+      ctx.lineWidth = 1.5;
+      if (lit) ctx.fill();
+      ctx.stroke();
     }
 
     function spawnParticle(x, y, color, life, size) {
