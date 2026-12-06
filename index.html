@@ -96,7 +96,9 @@
       roomElapsed: 0,
       levelName: "Shell Nursery",
       softLocked: false,
-      selectedLevel: 0
+      selectedLevel: 0,
+      frictionToggleCount: 0,
+      roomRating: 0
     };
     const player = {
       x: WIDTH * 0.5,
@@ -269,6 +271,7 @@
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
+        gameState.frictionToggleCount += 1;
         playFrictionWhoosh();
       }
       if (!event.repeat && ["q", "e"].includes(event.key.toLowerCase())) playRatchet();
@@ -374,6 +377,7 @@
       }
       gameState.softLocked = isSoftLocked();
       if (gameState.portalsOpened === rigs.length) {
+        awardRoomStars();
         gameState.mode = "complete";
         gameState.softLocked = false;
       }
@@ -519,10 +523,11 @@
         ctx.fillStyle = "#ffe28a";
         ctx.font = "bold 32px Trebuchet MS, sans-serif";
         ctx.fillText("COVE CLEARED", WIDTH / 2, 220);
+        for (let i = 0; i < 3; i++) drawStarIcon(WIDTH / 2 - 30 + i * 30, 252, 12, i < gameState.roomRating);
         ctx.fillStyle = "#dce6d7";
         ctx.font = "14px Trebuchet MS, sans-serif";
-        ctx.fillText(gameState.levelIndex < levels.length - 1 ? "ENTER  ·  NEXT COVE" : "ENTER  ·  RETURN TO THE MAP", WIDTH / 2, 282);
-        ctx.fillText("ROOM TIME  " + Math.floor(gameState.roomElapsed) + "s", WIDTH / 2, 314);
+        ctx.fillText(gameState.levelIndex < levels.length - 1 ? "ENTER  ·  NEXT COVE" : "ENTER  ·  RETURN TO THE MAP", WIDTH / 2, 298);
+        ctx.fillText("ROOM TIME  " + Math.floor(gameState.roomElapsed) + "s  ·  FRICTION SWITCHES  " + gameState.frictionToggleCount, WIDTH / 2, 330);
         ctx.fillStyle = "#a9c7bc";
         ctx.font = "12px Trebuchet MS, sans-serif";
         ctx.fillText("ESC  ·  COVE MAP", WIDTH / 2, 356);
@@ -1194,6 +1199,8 @@
       gameState.tideTimer = 0;
       gameState.tideLevel = 0;
       gameState.roomElapsed = 0;
+      gameState.frictionToggleCount = 0;
+      gameState.roomRating = 0;
       gameState.portalsOpened = 0;
       rigs = definition.rigs.map(buildRig);
       eddies = definition.eddies.map((eddy) => ({ ...eddy }));
@@ -1246,6 +1253,11 @@
     function resetRoom() {
       loadLevel(gameState.levelIndex);
       gameState.mode = "playing";
+    }
+
+    function awardRoomStars() {
+      const par = levels[gameState.levelIndex].parTime;
+      gameState.roomRating = gameState.roomElapsed <= par * 0.7 ? 3 : gameState.roomElapsed <= par ? 2 : 1;
     }
 
     function isSoftLocked() {
