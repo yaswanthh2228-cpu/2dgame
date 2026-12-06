@@ -118,17 +118,23 @@
     const rigs = [
       {
         x: 480, y: 158, outerRadius: 58, interactionRadius: 86,
+        maskAngle: -0.8, targetAngle: 0.52, cutoutAngles: [],
         stars: [{ x: -18, y: -14 }, { x: 19, y: -9 }, { x: 8, y: 18 }]
       },
       {
         x: 456, y: 468, outerRadius: 49, interactionRadius: 78,
+        maskAngle: 1.15, targetAngle: -0.68, cutoutAngles: [],
         stars: [{ x: -16, y: 10 }, { x: 0, y: -18 }, { x: 17, y: 9 }]
       },
       {
         x: 822, y: 322, outerRadius: 47, interactionRadius: 76,
+        maskAngle: 2.2, targetAngle: 0.92, cutoutAngles: [],
         stars: [{ x: -14, y: -8 }, { x: 14, y: -15 }, { x: 5, y: 16 }]
       }
     ];
+    for (const rig of rigs) {
+      rig.cutoutAngles = rig.stars.map((star) => Math.atan2(star.y, star.x) - rig.targetAngle);
+    }
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
@@ -309,6 +315,32 @@
           ctx.fill();
           ctx.shadowBlur = 0;
         }
+        ctx.save();
+        ctx.rotate(rig.maskAngle);
+        const mask = new Path2D();
+        mask.arc(0, 0, rig.outerRadius - 12, 0, Math.PI * 2);
+        for (let i = 0; i < rig.cutoutAngles.length; i++) {
+          const star = rig.stars[i];
+          const radius = Math.hypot(star.x, star.y);
+          const angle = rig.cutoutAngles[i];
+          mask.moveTo(Math.cos(angle) * radius + 5.5, Math.sin(angle) * radius);
+          mask.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, 5.5, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = "rgba(45, 59, 57, .95)";
+        ctx.fill(mask, "evenodd");
+        ctx.strokeStyle = "#b99354";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, rig.outerRadius - 12, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4;
+          ctx.fillStyle = "#d1b573";
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * (rig.outerRadius - 17), Math.sin(angle) * (rig.outerRadius - 17), 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
         ctx.restore();
       }
     }
