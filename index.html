@@ -104,6 +104,7 @@
       facing: 0
     };
     const keys = new Set();
+    const particles = [];
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
@@ -127,6 +128,22 @@
       const damping = gameState.frictionMode === "high" ? Math.exp(-7.5 * delta) : Math.exp(-0.035 * delta);
       player.vx *= damping;
       player.vy *= damping;
+      if (Math.hypot(player.vx, player.vy) > 24 && Math.random() < delta * 28) {
+        spawnParticle(
+          player.x - player.vx * 0.035,
+          player.y - player.vy * 0.035,
+          gameState.frictionMode === "high" ? "#b7a16f" : "#75e9e2",
+          gameState.frictionMode === "high" ? 0.32 : 0.58,
+          gameState.frictionMode === "high" ? 3 : 2
+        );
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.life -= delta;
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        if (particle.life <= 0) particles.splice(i, 1);
+      }
       const speed = Math.hypot(player.vx, player.vy);
       if (speed > 245) {
         player.vx = player.vx / speed * 245;
@@ -162,7 +179,36 @@
       ctx.fillStyle = "#cfb879";
       ctx.font = "600 14px Trebuchet MS, sans-serif";
       ctx.fillText("THE COVE — LOW MOON RISING", 24, 32);
+      ctx.fillStyle = gameState.frictionMode === "high" ? "#e5c782" : "#75e9e2";
+      ctx.textAlign = "right";
+      ctx.fillText(gameState.frictionMode === "high" ? "SILT GRIP" : "BRINE GLIDE", WIDTH - 24, 32);
+      ctx.textAlign = "left";
+      if (gameState.frictionMode === "zero") {
+        ctx.strokeStyle = "rgba(91, 231, 228, .12)";
+        ctx.lineWidth = 34;
+        ctx.beginPath();
+        ctx.moveTo(player.x - player.vx * 0.18, player.y - player.vy * 0.18);
+        ctx.lineTo(player.x, player.y);
+        ctx.stroke();
+      }
+      for (const particle of particles) {
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife) * 0.7;
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
       drawPlayer();
+    }
+
+    function spawnParticle(x, y, color, life, size) {
+      particles.push({
+        x, y, color, life, maxLife: life, size,
+        vx: (Math.random() - 0.5) * 34,
+        vy: (Math.random() - 0.5) * 34
+      });
+      if (particles.length > 180) particles.shift();
     }
 
     function drawPlayer() {
