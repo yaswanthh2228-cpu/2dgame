@@ -113,6 +113,7 @@
     const keys = new Set();
     const particles = [];
     const portals = [];
+    const accessibility = { highContrast: false, reduceShake: false };
     const plankton = Array.from({ length: 34 }, () => ({
       x: Math.random() * WIDTH,
       y: 82 + Math.random() * (HEIGHT - 110),
@@ -253,9 +254,13 @@
         if (key === "enter" || event.code === "Space") startLevel(gameState.selectedLevel);
         return;
       }
+      if (key === "h") accessibility.highContrast = !accessibility.highContrast;
+      if (key === "j") accessibility.reduceShake = !accessibility.reduceShake;
       if (gameState.mode === "paused") {
         if (key === "escape" || key === "p") gameState.mode = "playing";
         if (key === "r") resetRoom();
+        if (key === "h") accessibility.highContrast = !accessibility.highContrast;
+        if (key === "j") accessibility.reduceShake = !accessibility.reduceShake;
         return;
       }
       if (gameState.mode === "complete") {
@@ -517,7 +522,8 @@
         ctx.fillStyle = "#a9c7bc";
         ctx.font = "12px Trebuchet MS, sans-serif";
         ctx.fillText("WASD MOVE  ·  SPACE FRICTION  ·  Q/E WHEELS  ·  F PORTAL", WIDTH / 2, 355);
-        ctx.fillText("H HIGH CONTRAST  ·  J REDUCED SHAKE", WIDTH / 2, 382);
+        ctx.fillText("H HIGH CONTRAST", WIDTH / 2, 380);
+        ctx.fillText("J REDUCED SHAKE", WIDTH / 2, 404);
         ctx.fillText("CLICK HERE OR PRESS P TO RESUME", WIDTH / 2, 430);
       } else {
         ctx.fillStyle = "#ffe28a";
@@ -820,8 +826,8 @@
           ctx.beginPath();
           ctx.roundRect(blocker.x, blocker.y, blocker.width, blocker.height, 9);
           ctx.fill();
-          ctx.strokeStyle = "#e0c47e";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = accessibility.highContrast ? "#fff" : "#e0c47e";
+          ctx.lineWidth = accessibility.highContrast ? 4 : 2;
           ctx.stroke();
           for (let x = blocker.x + 12; x < blocker.x + blocker.width - 6; x += 18) {
             ctx.fillStyle = "rgba(227, 208, 149, .7)";
@@ -832,8 +838,8 @@
         } else {
           ctx.fillStyle = "#293943";
           ctx.fillRect(blocker.x, blocker.y, blocker.width, blocker.height);
-          ctx.strokeStyle = "#80d9d4";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = accessibility.highContrast ? "#fff" : "#80d9d4";
+          ctx.lineWidth = accessibility.highContrast ? 4 : 2;
           ctx.setLineDash([5, 5]);
           ctx.strokeRect(blocker.x + 1, blocker.y, blocker.width - 2, blocker.height);
           ctx.setLineDash([]);
@@ -850,8 +856,8 @@
     function drawEddies() {
       for (const eddy of eddies) {
         const pulse = Math.sin(gameState.tideTimer * 2 + eddy.angle) * 3;
-        ctx.strokeStyle = "rgba(95, 220, 207, .2)";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = accessibility.highContrast ? "rgba(180, 255, 239, .72)" : "rgba(95, 220, 207, .2)";
+        ctx.lineWidth = accessibility.highContrast ? 2.5 : 1.5;
         for (let ring = 0; ring < 3; ring++) {
           ctx.beginPath();
           ctx.arc(eddy.x, eddy.y, eddy.radius * (0.32 + ring * 0.24) + pulse, eddy.angle - 0.9, eddy.angle + 0.9);
@@ -1021,8 +1027,20 @@
           ctx.shadowColor = alignedNow ? "#ffe782" : "#8fffea";
           ctx.shadowBlur = alignedNow ? 14 : 7;
           ctx.beginPath();
-          ctx.arc(star.x, star.y, 3, 0, Math.PI * 2);
-          ctx.fill();
+          if (accessibility.highContrast) {
+            ctx.moveTo(star.x, star.y - 6);
+            ctx.lineTo(star.x + 6, star.y);
+            ctx.lineTo(star.x, star.y + 6);
+            ctx.lineTo(star.x - 6, star.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.arc(star.x, star.y, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.shadowBlur = 0;
         }
         ctx.save();
@@ -1241,7 +1259,9 @@
       } else if (gameState.mode === "paused") {
         if (y >= 250 && y <= 290) gameState.mode = "playing";
         else if (y >= 290 && y <= 325) resetRoom();
-        else if (y >= 410 && y <= 450) gameState.mode = "playing";
+        else if (y >= 365 && y <= 393) accessibility.highContrast = !accessibility.highContrast;
+        else if (y > 393 && y <= 415) accessibility.reduceShake = !accessibility.reduceShake;
+        else if (y >= 420 && y <= 450) gameState.mode = "playing";
       } else if (gameState.mode === "complete") {
         if (y >= 260 && y <= 330) advanceAfterWin();
         else if (y >= 340 && y <= 380) gameState.mode = "title";
@@ -1317,7 +1337,7 @@
         };
         particles.push(particle);
       }
-      screenShake = Math.max(screenShake, gameState.frictionMode === "zero" && impact > 145 ? Math.min(8, impact * 0.025) : 0);
+      screenShake = Math.max(screenShake, !accessibility.reduceShake && gameState.frictionMode === "zero" && impact > 145 ? Math.min(8, impact * 0.025) : 0);
     }
 
     function drawPlayer() {
