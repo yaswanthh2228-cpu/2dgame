@@ -93,7 +93,8 @@
       tideLevel: 0,
       levelIndex: 0,
       portalsOpened: 0,
-      roomElapsed: 0
+      roomElapsed: 0,
+      levelName: "Shell Nursery"
     };
     const player = {
       x: WIDTH * 0.5,
@@ -108,12 +109,12 @@
     const keys = new Set();
     const particles = [];
     const portals = [];
-    const eddies = [
+    let eddies = [
       { x: 350, y: 318, radius: 92, angle: 0.62, strength: 90 },
       { x: 652, y: 253, radius: 86, angle: -1.05, strength: 84 },
       { x: 649, y: 412, radius: 82, angle: 2.45, strength: 96 }
     ];
-    const tideBlockers = [
+    let tideBlockers = [
       { type: "sandbar", x: 566, y: 206, width: 122, height: 20 },
       { type: "whirlpool", x: 691, y: 356, width: 20, height: 104 }
     ];
@@ -129,7 +130,7 @@
       { x: 125, y: 174, width: 150, height: 22 },
       { x: 735, y: 422, width: 150, height: 22 }
     ];
-    const rigs = [
+    let rigs = [
       {
         id: "north", linkedRigId: "south",
         x: 480, y: 158, outerRadius: 58, interactionRadius: 86,
@@ -152,9 +153,81 @@
         stars: [{ x: -14, y: -8 }, { x: 14, y: -15 }, { x: 5, y: 16 }]
       }
     ];
-    for (const rig of rigs) {
-      rig.cutoutAngles = rig.stars.map((star) => Math.atan2(star.y, star.x) - rig.targetAngle);
-    }
+    const starPatterns = [
+      [{ x: -18, y: -14 }, { x: 19, y: -9 }, { x: 8, y: 18 }],
+      [{ x: -16, y: 10 }, { x: 0, y: -18 }, { x: 17, y: 9 }],
+      [{ x: -14, y: -8 }, { x: 14, y: -15 }, { x: 5, y: 16 }]
+    ];
+    const levels = [
+      {
+        name: "Shell Nursery", tidePeriod: 48, parTime: 45, playerStart: { x: 478, y: 440 },
+        rigs: [{ id: "shell", x: 480, y: 300, targetAngle: 0.52, maskAngle: -0.8, stars: starPatterns[0] }],
+        eddies: [],
+        blockers: []
+      },
+      {
+        name: "Needle Cove", tidePeriod: 46, parTime: 85, playerStart: { x: 480, y: 520 },
+        rigs: [
+          { id: "needle-n", linkedRigId: "needle-s", x: 310, y: 190, targetAngle: 0.45, maskAngle: -1.1, stars: starPatterns[0] },
+          { id: "needle-s", linkedRigId: "needle-n", x: 660, y: 420, targetAngle: -0.7, maskAngle: 1.2, stars: starPatterns[1] }
+        ],
+        eddies: [{ x: 480, y: 310, radius: 96, angle: -0.9, strength: 88 }],
+        blockers: [{ type: "sandbar", x: 430, y: 277, width: 130, height: 20 }]
+      },
+      {
+        name: "Countercurrent", tidePeriod: 44, parTime: 125, playerStart: { x: 480, y: 505 },
+        rigs: [
+          { id: "north", linkedRigId: "south", x: 480, y: 158, targetAngle: 0.52, maskAngle: -0.8, stars: starPatterns[0] },
+          { id: "south", linkedRigId: "north", x: 456, y: 468, targetAngle: -0.68, maskAngle: 1.15, stars: starPatterns[1] },
+          { id: "east", x: 822, y: 322, targetAngle: 0.92, maskAngle: 2.2, stars: starPatterns[2] }
+        ],
+        eddies: [
+          { x: 350, y: 318, radius: 92, angle: 0.62, strength: 90 },
+          { x: 652, y: 253, radius: 86, angle: -1.05, strength: 84 },
+          { x: 649, y: 412, radius: 82, angle: 2.45, strength: 96 }
+        ],
+        blockers: [
+          { type: "sandbar", x: 566, y: 206, width: 122, height: 20 },
+          { type: "whirlpool", x: 691, y: 356, width: 20, height: 104 }
+        ]
+      },
+      {
+        name: "Blue Narrows", tidePeriod: 42, parTime: 155, playerStart: { x: 480, y: 530 },
+        rigs: [
+          { id: "narrows-a", linkedRigId: "narrows-b", x: 220, y: 195, targetAngle: 0.58, maskAngle: -1.05, stars: starPatterns[0] },
+          { id: "narrows-b", linkedRigId: "narrows-a", x: 450, y: 330, targetAngle: -0.62, maskAngle: 1.4, stars: starPatterns[1] },
+          { id: "narrows-c", linkedRigId: "narrows-d", x: 735, y: 190, targetAngle: 1.02, maskAngle: -2, stars: starPatterns[2] },
+          { id: "narrows-d", linkedRigId: "narrows-c", x: 730, y: 450, targetAngle: -0.85, maskAngle: 2, stars: starPatterns[0] }
+        ],
+        eddies: [
+          { x: 355, y: 245, radius: 83, angle: 0.5, strength: 100 },
+          { x: 605, y: 350, radius: 95, angle: -1.8, strength: 108 }
+        ],
+        blockers: [
+          { type: "sandbar", x: 360, y: 360, width: 120, height: 20 },
+          { type: "whirlpool", x: 590, y: 180, width: 20, height: 120 }
+        ]
+      },
+      {
+        name: "Far Moon Deep", tidePeriod: 40, parTime: 190, playerStart: { x: 480, y: 540 },
+        rigs: [
+          { id: "deep-a", linkedRigId: "deep-b", x: 180, y: 195, targetAngle: 0.72, maskAngle: -1.3, stars: starPatterns[0] },
+          { id: "deep-b", linkedRigId: "deep-a", x: 415, y: 250, targetAngle: -0.55, maskAngle: 1.6, stars: starPatterns[1] },
+          { id: "deep-c", linkedRigId: "deep-d", x: 720, y: 195, targetAngle: 1.12, maskAngle: -2, stars: starPatterns[2] },
+          { id: "deep-d", linkedRigId: "deep-c", x: 570, y: 455, targetAngle: -0.82, maskAngle: 2.4, stars: starPatterns[0] }
+        ],
+        eddies: [
+          { x: 320, y: 330, radius: 88, angle: 0.35, strength: 102 },
+          { x: 560, y: 285, radius: 94, angle: -1.2, strength: 110 },
+          { x: 770, y: 390, radius: 78, angle: 2.7, strength: 96 }
+        ],
+        blockers: [
+          { type: "sandbar", x: 480, y: 190, width: 120, height: 20 },
+          { type: "whirlpool", x: 660, y: 330, width: 20, height: 125 },
+          { type: "sandbar", x: 280, y: 405, width: 115, height: 20 }
+        ]
+      }
+    ];
     let activeRig = null;
     let warpNotice = 0;
     window.addEventListener("keydown", (event) => {
@@ -810,6 +883,51 @@
       return Math.atan2(Math.sin(angle - target), Math.cos(angle - target));
     }
 
+    function buildRig(definition) {
+      const rig = {
+        id: definition.id,
+        linkedRigId: definition.linkedRigId || null,
+        x: definition.x,
+        y: definition.y,
+        outerRadius: definition.outerRadius || 52,
+        interactionRadius: definition.interactionRadius || 82,
+        maskAngle: definition.maskAngle,
+        targetAngle: definition.targetAngle,
+        stars: definition.stars.map((star) => ({ x: star.x, y: star.y })),
+        cutoutAngles: [],
+        lockProgress: 0,
+        aligned: false,
+        tolerance: 0.1
+      };
+      rig.cutoutAngles = rig.stars.map((star) => Math.atan2(star.y, star.x) - rig.targetAngle);
+      return rig;
+    }
+
+    function loadLevel(index) {
+      const definition = levels[index];
+      if (!definition) throw new RangeError("Unknown cove level: " + index);
+      gameState.levelIndex = index;
+      gameState.levelName = definition.name;
+      gameState.tidePeriod = definition.tidePeriod;
+      gameState.tideTimer = 0;
+      gameState.tideLevel = 0;
+      gameState.roomElapsed = 0;
+      gameState.portalsOpened = 0;
+      rigs = definition.rigs.map(buildRig);
+      eddies = definition.eddies.map((eddy) => ({ ...eddy }));
+      tideBlockers = definition.blockers.map((blocker) => ({ ...blocker }));
+      player.x = definition.playerStart.x;
+      player.y = definition.playerStart.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.ax = 0;
+      player.ay = 0;
+      portals.length = 0;
+      particles.length = 0;
+      activeRig = null;
+      warpNotice = 0;
+    }
+
     function collisionFeedback(nx, ny, incomingSpeed) {
       const impact = Math.abs(incomingSpeed);
       if (impact < 38) return;
@@ -870,6 +988,7 @@
       render();
       requestAnimationFrame(frame);
     }
+    loadLevel(0);
     requestAnimationFrame(frame);
   </script>
 </body>
