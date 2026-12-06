@@ -135,6 +135,7 @@
     for (const rig of rigs) {
       rig.cutoutAngles = rig.stars.map((star) => Math.atan2(star.y, star.x) - rig.targetAngle);
     }
+    let activeRig = null;
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
@@ -184,6 +185,11 @@
       player.x += player.vx * delta;
       player.y += player.vy * delta;
       resolveCollisions();
+      activeRig = rigs.find((rig) => Math.hypot(player.x - rig.x, player.y - rig.y) < rig.interactionRadius) || null;
+      if (activeRig) {
+        const rotation = Number(keys.has("e")) - Number(keys.has("q"));
+        activeRig.maskAngle += rotation * delta * 1.8;
+      }
       if (Math.hypot(player.vx, player.vy) > 5) player.facing = Math.atan2(player.vy, player.vx);
     }
 
@@ -342,6 +348,20 @@
         }
         ctx.restore();
         ctx.restore();
+        if (activeRig === rig) {
+          ctx.strokeStyle = "rgba(123, 229, 209, .75)";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.arc(rig.x, rig.y, rig.outerRadius + 10 + Math.sin(gameState.tideTimer * 4) * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#bfe5d6";
+          ctx.font = "11px Trebuchet MS, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Q / E  ·  TURN", rig.x, rig.y + rig.outerRadius + 24);
+          ctx.textAlign = "left";
+        }
       }
     }
 
