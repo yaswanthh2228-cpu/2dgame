@@ -115,6 +115,20 @@
       { x: 125, y: 174, width: 150, height: 22 },
       { x: 735, y: 422, width: 150, height: 22 }
     ];
+    const rigs = [
+      {
+        x: 480, y: 158, outerRadius: 58, interactionRadius: 86,
+        stars: [{ x: -18, y: -14 }, { x: 19, y: -9 }, { x: 8, y: 18 }]
+      },
+      {
+        x: 456, y: 468, outerRadius: 49, interactionRadius: 78,
+        stars: [{ x: -16, y: 10 }, { x: 0, y: -18 }, { x: 17, y: 9 }]
+      },
+      {
+        x: 822, y: 322, outerRadius: 47, interactionRadius: 76,
+        stars: [{ x: -14, y: -8 }, { x: 14, y: -15 }, { x: 5, y: 16 }]
+      }
+    ];
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
@@ -192,6 +206,7 @@
       ctx.fillStyle = "#cfb879";
       ctx.font = "600 14px Trebuchet MS, sans-serif";
       ctx.fillText("THE COVE — LOW MOON RISING", 24, 32);
+      drawRigs();
       for (const rock of rockBumpers) {
         ctx.fillStyle = "#34423c";
         ctx.beginPath();
@@ -247,6 +262,55 @@
         vy: (Math.random() - 0.5) * 34
       });
       if (particles.length > 180) particles.shift();
+    }
+
+    function drawRigs() {
+      for (const rig of rigs) {
+        ctx.save();
+        ctx.translate(rig.x, rig.y);
+        ctx.fillStyle = "rgba(10, 23, 28, .52)";
+        ctx.beginPath();
+        ctx.arc(0, 3, rig.outerRadius + 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#59624e";
+        ctx.beginPath();
+        ctx.arc(0, 0, rig.outerRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#cfad68";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, rig.outerRadius - 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(224, 192, 120, .5)";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 12; i++) {
+          const angle = i * Math.PI / 6;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(angle) * (rig.outerRadius - 8), Math.sin(angle) * (rig.outerRadius - 8));
+          ctx.lineTo(Math.cos(angle) * (rig.outerRadius - 14), Math.sin(angle) * (rig.outerRadius - 14));
+          ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(137, 221, 204, .55)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let i = 0; i < rig.stars.length; i++) {
+          const star = rig.stars[i];
+          if (i === 0) ctx.moveTo(star.x, star.y);
+          else ctx.lineTo(star.x, star.y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        for (const star of rig.stars) {
+          ctx.fillStyle = "#c8f2d9";
+          ctx.shadowColor = "#8fffea";
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+      }
     }
 
     function resolveCollisions() {
