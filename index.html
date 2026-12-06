@@ -295,7 +295,10 @@
     canvas.addEventListener("click", handleCanvasClick);
     canvas.addEventListener("pointerdown", handlePointerControl);
     let previousTime = 0;
-    let dt = 0;
+    let accumulator = 0;
+    const FIXED_STEP = 1 / 120;
+    let staticCoveLayer = null;
+    let staticRockLayer = null;
     let screenShake = 0;
 
     function update(delta) {
@@ -422,25 +425,7 @@
     function render() {
       ctx.save();
       if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-      const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-      gradient.addColorStop(0, "#123a43");
-      gradient.addColorStop(1, "#0b242e");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.strokeStyle = "rgba(132, 190, 177, .08)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < WIDTH; x += 48) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, HEIGHT);
-        ctx.stroke();
-      }
-      for (let y = 0; y < HEIGHT; y += 48) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(WIDTH, y);
-        ctx.stroke();
-      }
+      ctx.drawImage(staticCoveLayer, 0, 0);
       drawCaustics();
       drawShoreline();
       drawKelp();
@@ -448,30 +433,7 @@
       drawPlankton();
       drawSealWarnings();
       drawRigs();
-      for (const rock of rockBumpers) {
-        ctx.fillStyle = "#34423c";
-        ctx.beginPath();
-        ctx.roundRect(rock.x, rock.y, rock.width, rock.height, 11);
-        ctx.fill();
-        ctx.strokeStyle = "#758064";
-        ctx.stroke();
-      }
-      for (const stack of seaStacks) {
-        const rock = ctx.createRadialGradient(stack.x - stack.radius * 0.3, stack.y - stack.radius * 0.35, 3, stack.x, stack.y, stack.radius);
-        rock.addColorStop(0, "#69705d");
-        rock.addColorStop(1, "#293a38");
-        ctx.fillStyle = rock;
-        ctx.beginPath();
-        ctx.arc(stack.x, stack.y, stack.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#8b896b";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = "rgba(211, 199, 144, .18)";
-        ctx.beginPath();
-        ctx.ellipse(stack.x - stack.radius * 0.2, stack.y - stack.radius * 0.3, stack.radius * 0.38, stack.radius * 0.12, -0.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.drawImage(staticRockLayer, 0, 0);
       if (blockersAreActive()) drawTideBlockers();
       if (warpNotice > 0) {
         ctx.fillStyle = "#bfeaff";
@@ -571,6 +533,65 @@
         ctx.fillText("ESC  ·  COVE MAP", WIDTH / 2, 356);
       }
       ctx.textAlign = "left";
+    }
+
+    function createStaticCoveLayer() {
+      const layer = document.createElement("canvas");
+      layer.width = WIDTH;
+      layer.height = HEIGHT;
+      const layerCtx = layer.getContext("2d");
+      const gradient = layerCtx.createLinearGradient(0, 0, 0, HEIGHT);
+      gradient.addColorStop(0, "#123a43");
+      gradient.addColorStop(1, "#0b242e");
+      layerCtx.fillStyle = gradient;
+      layerCtx.fillRect(0, 0, WIDTH, HEIGHT);
+      layerCtx.strokeStyle = "rgba(132, 190, 177, .08)";
+      layerCtx.lineWidth = 1;
+      for (let x = 0; x < WIDTH; x += 48) {
+        layerCtx.beginPath();
+        layerCtx.moveTo(x, 0);
+        layerCtx.lineTo(x, HEIGHT);
+        layerCtx.stroke();
+      }
+      for (let y = 0; y < HEIGHT; y += 48) {
+        layerCtx.beginPath();
+        layerCtx.moveTo(0, y);
+        layerCtx.lineTo(WIDTH, y);
+        layerCtx.stroke();
+      }
+      return layer;
+    }
+
+    function createStaticRockLayer() {
+      const layer = document.createElement("canvas");
+      layer.width = WIDTH;
+      layer.height = HEIGHT;
+      const layerCtx = layer.getContext("2d");
+      for (const rock of rockBumpers) {
+        layerCtx.fillStyle = "#34423c";
+        layerCtx.beginPath();
+        layerCtx.roundRect(rock.x, rock.y, rock.width, rock.height, 11);
+        layerCtx.fill();
+        layerCtx.strokeStyle = "#758064";
+        layerCtx.stroke();
+      }
+      for (const stack of seaStacks) {
+        const rock = layerCtx.createRadialGradient(stack.x - stack.radius * 0.3, stack.y - stack.radius * 0.35, 3, stack.x, stack.y, stack.radius);
+        rock.addColorStop(0, "#69705d");
+        rock.addColorStop(1, "#293a38");
+        layerCtx.fillStyle = rock;
+        layerCtx.beginPath();
+        layerCtx.arc(stack.x, stack.y, stack.radius, 0, Math.PI * 2);
+        layerCtx.fill();
+        layerCtx.strokeStyle = "#8b896b";
+        layerCtx.lineWidth = 2;
+        layerCtx.stroke();
+        layerCtx.fillStyle = "rgba(211, 199, 144, .18)";
+        layerCtx.beginPath();
+        layerCtx.ellipse(stack.x - stack.radius * 0.2, stack.y - stack.radius * 0.3, stack.radius * 0.38, stack.radius * 0.12, -0.5, 0, Math.PI * 2);
+        layerCtx.fill();
+      }
+      return layer;
     }
 
     function drawMessageBanner(title, subtitle, color) {
@@ -1479,12 +1500,20 @@
     }
 
     function frame(time) {
-      dt = previousTime ? Math.min((time - previousTime) / 1000, 0.033) : 0;
+      const frameDelta = previousTime ? Math.min((time - previousTime) / 1000, 0.1) : 0;
       previousTime = time;
-      update(dt);
+      accumulator += frameDelta;
+      let stepCount = 0;
+      while (accumulator >= FIXED_STEP && stepCount < 12) {
+        update(FIXED_STEP);
+        accumulator -= FIXED_STEP;
+        stepCount += 1;
+      }
       render();
       requestAnimationFrame(frame);
     }
+    staticCoveLayer = createStaticCoveLayer();
+    staticRockLayer = createStaticRockLayer();
     loadLevel(0);
     requestAnimationFrame(frame);
   </script>
