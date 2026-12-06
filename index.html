@@ -107,6 +107,11 @@
     const keys = new Set();
     const particles = [];
     const portals = [];
+    const eddies = [
+      { x: 350, y: 318, radius: 92, angle: 0.62, strength: 90 },
+      { x: 652, y: 253, radius: 86, angle: -1.05, strength: 84 },
+      { x: 649, y: 412, radius: 82, angle: 2.45, strength: 96 }
+    ];
     const seaStacks = [
       { x: 247, y: 222, radius: 39 },
       { x: 712, y: 218, radius: 47 },
@@ -166,6 +171,7 @@
       const damping = gameState.frictionMode === "high" ? Math.exp(-7.5 * delta) : Math.exp(-0.035 * delta);
       player.vx *= damping;
       player.vy *= damping;
+      applyEddyForces(delta);
       if (Math.hypot(player.vx, player.vy) > 24 && Math.random() < delta * 28) {
         spawnParticle(
           player.x - player.vx * 0.035,
@@ -253,6 +259,7 @@
         ctx.stroke();
       }
       drawShoreline();
+      drawEddies();
       ctx.fillStyle = "#cfb879";
       ctx.font = "600 14px Trebuchet MS, sans-serif";
       ctx.fillText("THE COVE — LOW MOON RISING", 24, 32);
@@ -346,6 +353,44 @@
         else ctx.lineTo(x, base + wave);
       }
       ctx.stroke();
+    }
+
+    function applyEddyForces(delta) {
+      const glideMultiplier = gameState.frictionMode === "zero" ? 1.8 : 0.62;
+      for (const eddy of eddies) {
+        const distance = Math.hypot(player.x - eddy.x, player.y - eddy.y);
+        if (distance >= eddy.radius) continue;
+        const falloff = 1 - distance / eddy.radius;
+        player.vx += Math.cos(eddy.angle) * eddy.strength * falloff * glideMultiplier * delta;
+        player.vy += Math.sin(eddy.angle) * eddy.strength * falloff * glideMultiplier * delta;
+      }
+    }
+
+    function drawEddies() {
+      for (const eddy of eddies) {
+        const pulse = Math.sin(gameState.tideTimer * 2 + eddy.angle) * 3;
+        ctx.strokeStyle = "rgba(95, 220, 207, .2)";
+        ctx.lineWidth = 1.5;
+        for (let ring = 0; ring < 3; ring++) {
+          ctx.beginPath();
+          ctx.arc(eddy.x, eddy.y, eddy.radius * (0.32 + ring * 0.24) + pulse, eddy.angle - 0.9, eddy.angle + 0.9);
+          ctx.stroke();
+        }
+        const ax = eddy.x + Math.cos(eddy.angle) * eddy.radius * 0.56;
+        const ay = eddy.y + Math.sin(eddy.angle) * eddy.radius * 0.56;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(eddy.angle);
+        ctx.fillStyle = "rgba(133, 239, 218, .68)";
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-5, -5);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-5, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     function spawnPortal(rig) {
