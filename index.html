@@ -231,11 +231,17 @@
     ];
     let activeRig = null;
     let warpNotice = 0;
+    let audioContext = null;
+    let audioMaster = null;
+    let lastRatchetAt = 0;
+    let warningWasActive = false;
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
+        playFrictionWhoosh();
       }
+      if (!event.repeat && ["q", "e"].includes(event.key.toLowerCase())) playRatchet();
       if (!event.repeat && event.key.toLowerCase() === "f") warpThroughPortal();
       if (!event.repeat && event.key.toLowerCase() === "r") resetRoom();
       keys.add(event.key.toLowerCase());
@@ -251,6 +257,9 @@
       gameState.tideLevel = (1 - Math.cos(gameState.tideTimer / gameState.tidePeriod * Math.PI * 2)) / 2;
       warpNotice = Math.max(0, warpNotice - delta);
       if (gameState.mode === "playing") gameState.roomElapsed += delta;
+      const warningActive = secondsUntilRouteSeals() <= 3 && !blockersAreActive();
+      if (warningActive && !warningWasActive) playTideSwell();
+      warningWasActive = warningActive;
       const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
       const vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
       const magnitude = Math.hypot(horizontal, vertical) || 1;
@@ -321,6 +330,7 @@
             rig.maskAngle = rig.targetAngle;
             rig.aligned = true;
             spawnPortal(rig);
+            playAlignmentChime();
           }
         } else {
           rig.lockProgress = 0;
@@ -526,6 +536,79 @@
         vy: (Math.random() - 0.5) * 34
       });
       if (particles.length > 180) particles.shift();
+    }
+
+    function ensureAudio() {
+      if (!audioContext) {
+        const AudioContextType = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextType) return null;
+        audioContext = new AudioContextType();
+        audioMaster = audioContext.createGain();
+        audioMaster.gain.value = 0.18;
+        audioMaster.connect(audioContext.destination);
+      }
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => console.warn("Could not resume game audio:", error));
+      }
+      return audioContext;
+    }
+
+    function playTone(frequency, duration, type, volume, endFrequency) {
+      const audio = ensureAudio();
+      if (!audio) return;
+      const now = audio.currentTime;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.type = type || "sine";
+      oscillator.frequency.setValueAtTime(frequency, now);
+      if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      oscillator.connect(gain);
+      gain.connect(audioMaster);
+      oscillator.start(now);
+      oscillator.stop(now + duration + 0.02);
+    }
+
+    function playFrictionWhoosh() {
+      const audio = ensureAudio();
+      if (!audio) return;
+      const now = audio.currentTime;
+      const oscillator = audio.createOscillator();
+      const filter = audio.createBiquadFilter();
+      const gain = audio.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.setValueAtTime(95, now);
+      oscillator.frequency.exponentialRampToValueAtTime(gameState.frictionMode === "zero" ? 280 : 115, now + 0.22);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(180, now);
+      filter.frequency.exponentialRampToValueAtTime(gameState.frictionMode === "zero" ? 1300 : 360, now + 0.24);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioMaster);
+      oscillator.start(now);
+      oscillator.stop(now + 0.3);
+    }
+
+    function playRatchet() {
+      const now = performance.now();
+      if (now - lastRatchetAt < 100) return;
+      lastRatchetAt = now;
+      playTone(680, 0.055, "square", 0.045, 390);
+    }
+
+    function playAlignmentChime() {
+      playTone(523.25, 0.7, "sine", 0.12);
+      window.setTimeout(() => playTone(659.25, 0.72, "sine", 0.1), 90);
+      window.setTimeout(() => playTone(783.99, 0.9, "sine", 0.09), 180);
+    }
+
+    function playTideSwell() {
+      playTone(110, 1.8, "sine", 0.13, 55);
     }
 
     function drawShoreline() {
