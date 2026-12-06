@@ -110,6 +110,12 @@
     const keys = new Set();
     const particles = [];
     const portals = [];
+    const plankton = Array.from({ length: 34 }, () => ({
+      x: Math.random() * WIDTH,
+      y: 82 + Math.random() * (HEIGHT - 110),
+      phase: Math.random() * Math.PI * 2,
+      speed: 5 + Math.random() * 12
+    }));
     let eddies = [
       { x: 350, y: 318, radius: 92, angle: 0.62, strength: 90 },
       { x: 652, y: 253, radius: 86, angle: -1.05, strength: 84 },
@@ -260,6 +266,11 @@
       const warningActive = secondsUntilRouteSeals() <= 3 && !blockersAreActive();
       if (warningActive && !warningWasActive) playTideSwell();
       warningWasActive = warningActive;
+      for (const mote of plankton) {
+        mote.x += mote.speed * delta;
+        mote.y += Math.sin(gameState.tideTimer + mote.phase) * 3 * delta;
+        if (mote.x > WIDTH + 8) mote.x = -8;
+      }
       const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
       const vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
       const magnitude = Math.hypot(horizontal, vertical) || 1;
@@ -366,8 +377,11 @@
         ctx.lineTo(WIDTH, y);
         ctx.stroke();
       }
+      drawCaustics();
       drawShoreline();
+      drawKelp();
       drawEddies();
+      drawPlankton();
       drawSealWarnings();
       drawRigs();
       for (const rock of rockBumpers) {
@@ -401,6 +415,7 @@
         ctx.fillText("STAR-WARP  ·  F", WIDTH / 2, HEIGHT - 48);
         ctx.textAlign = "left";
       }
+      drawPortalLinks();
       drawPortals();
       if (gameState.frictionMode === "zero") {
         ctx.strokeStyle = "rgba(91, 231, 228, .12)";
@@ -639,6 +654,59 @@
       ctx.stroke();
     }
 
+    function drawCaustics() {
+      ctx.save();
+      ctx.strokeStyle = "rgba(133, 225, 210, .08)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 13; i++) {
+        const x = (i * 97 + gameState.tideTimer * 8) % (WIDTH + 110) - 55;
+        const y = 110 + (i * 71) % 440 + Math.sin(gameState.tideTimer * 0.7 + i) * 7;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 34 + (i % 3) * 9, 8 + (i % 2) * 4, Math.sin(i) * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x + 12, y + 3, 15, 4, Math.sin(i) * 0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawKelp() {
+      const positions = [36, 82, 875, 922];
+      for (let i = 0; i < positions.length; i++) {
+        const rootX = positions[i];
+        const rootY = HEIGHT - 12;
+        for (let frond = 0; frond < 3; frond++) {
+          const sway = Math.sin(gameState.tideTimer * 1.4 + i + frond) * 11;
+          ctx.strokeStyle = frond === 1 ? "rgba(113, 181, 123, .72)" : "rgba(77, 146, 111, .6)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(rootX + frond * 4, rootY);
+          ctx.quadraticCurveTo(rootX - 10 + sway, rootY - 22, rootX + sway + frond * 7, rootY - 50 - frond * 5);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(126, 181, 126, .42)";
+          ctx.beginPath();
+          ctx.ellipse(rootX + sway * 0.55, rootY - 31 - frond * 4, 8, 3, -0.5 + sway * 0.02, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawPlankton() {
+      for (const mote of plankton) {
+        const glow = 0.3 + (Math.sin(gameState.tideTimer * 2 + mote.phase) + 1) * 0.28;
+        ctx.globalAlpha = glow;
+        ctx.fillStyle = "#9df7e4";
+        ctx.shadowColor = "#62f2dc";
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        ctx.arc(mote.x, mote.y, 1.2 + glow, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
     function applyEddyForces(delta) {
       const glideMultiplier = gameState.frictionMode === "zero" ? 1.8 : 0.62;
       for (const eddy of eddies) {
@@ -799,6 +867,21 @@
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    function drawPortalLinks() {
+      if (portals.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = "rgba(146, 218, 255, .32)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 8]);
+      ctx.shadowColor = "#8feaff";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(portals[0].x, portals[0].y);
+      for (let i = 1; i < portals.length; i++) ctx.lineTo(portals[i].x, portals[i].y);
+      ctx.stroke();
+      ctx.restore();
     }
 
     function drawRigs() {
