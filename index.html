@@ -86,7 +86,7 @@
     const WIDTH = canvas.width;
     const HEIGHT = canvas.height;
     const gameState = {
-      mode: "playing",
+      mode: "title",
       frictionMode: "high",
       tideTimer: 0,
       tidePeriod: 52,
@@ -95,7 +95,8 @@
       portalsOpened: 0,
       roomElapsed: 0,
       levelName: "Shell Nursery",
-      softLocked: false
+      softLocked: false,
+      selectedLevel: 0
     };
     const player = {
       x: WIDTH * 0.5,
@@ -242,6 +243,29 @@
     let lastRatchetAt = 0;
     let warningWasActive = false;
     window.addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (gameState.mode === "title") {
+        event.preventDefault();
+        if (key === "arrowleft" || key === "a") gameState.selectedLevel = (gameState.selectedLevel + levels.length - 1) % levels.length;
+        if (key === "arrowright" || key === "d") gameState.selectedLevel = (gameState.selectedLevel + 1) % levels.length;
+        if (key === "enter" || event.code === "Space") startLevel(gameState.selectedLevel);
+        return;
+      }
+      if (gameState.mode === "paused") {
+        if (key === "escape" || key === "p") gameState.mode = "playing";
+        if (key === "r") resetRoom();
+        return;
+      }
+      if (gameState.mode === "complete") {
+        if (key === "enter" || event.code === "Space") advanceAfterWin();
+        if (key === "escape") gameState.mode = "title";
+        return;
+      }
+      if (key === "escape" || key === "p") {
+        gameState.mode = "paused";
+        keys.clear();
+        return;
+      }
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
@@ -253,6 +277,7 @@
       keys.add(event.key.toLowerCase());
     });
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
+    canvas.addEventListener("click", handleCanvasClick);
     let previousTime = 0;
     let dt = 0;
     let screenShake = 0;
@@ -437,7 +462,72 @@
       drawHud();
       if (gameState.softLocked) drawMessageBanner("CURRENT SEALED THE RETURN PATH", "R  ·  QUICK RESET", "#ffba68");
       if (gameState.mode === "complete") drawMessageBanner("COVE CLEARED", "THE CONSTELLATION IS OPEN", "#ffe28a");
+      if (gameState.mode !== "playing") drawModeOverlay();
       ctx.restore();
+    }
+
+    function drawModeOverlay() {
+      ctx.fillStyle = "rgba(4, 13, 19, .78)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.textAlign = "center";
+      if (gameState.mode === "title") {
+        ctx.fillStyle = "#e8d094";
+        ctx.font = "bold 34px Trebuchet MS, sans-serif";
+        ctx.fillText("TIDEPOOL PLANISPHERE", WIDTH / 2, 150);
+        ctx.fillStyle = "#a9c7bc";
+        ctx.font = "13px Trebuchet MS, sans-serif";
+        ctx.fillText("Choose a cove. Turn the stars. Find your way through the tide.", WIDTH / 2, 180);
+        for (let i = 0; i < levels.length; i++) {
+          const x = 70 + i * 164;
+          const selected = i === gameState.selectedLevel;
+          ctx.fillStyle = selected ? "rgba(52, 83, 79, .96)" : "rgba(16, 34, 39, .92)";
+          ctx.strokeStyle = selected ? "#f0d48b" : "#6f8a7f";
+          ctx.lineWidth = selected ? 2 : 1;
+          ctx.fillRect(x, 240, 150, 126);
+          ctx.strokeRect(x, 240, 150, 126);
+          ctx.fillStyle = "#f0d48b";
+          ctx.font = "bold 12px Trebuchet MS, sans-serif";
+          ctx.fillText("COVE 0" + (i + 1), x + 75, 265);
+          ctx.fillStyle = "#dce6d7";
+          ctx.font = "12px Trebuchet MS, sans-serif";
+          ctx.fillText(levels[i].name, x + 75, 294);
+          ctx.fillStyle = "#9bb2a8";
+          ctx.font = "10px Trebuchet MS, sans-serif";
+          ctx.fillText(levels[i].rigs.length + " STAR " + (levels[i].rigs.length === 1 ? "RIG" : "RIGS"), x + 75, 321);
+          ctx.fillText(selected ? "SELECTED" : "CLICK TO SELECT", x + 75, 346);
+        }
+        ctx.fillStyle = "#f0d48b";
+        ctx.font = "bold 14px Trebuchet MS, sans-serif";
+        ctx.fillText("ENTER  ·  DIVE IN", WIDTH / 2, 420);
+        ctx.fillStyle = "#a9c7bc";
+        ctx.font = "11px Trebuchet MS, sans-serif";
+        ctx.fillText("WASD / ARROWS MOVE  ·  SPACE GLIDES  ·  Q / E TURNS  ·  F WARPS", WIDTH / 2, 454);
+      } else if (gameState.mode === "paused") {
+        ctx.fillStyle = "#e8d094";
+        ctx.font = "bold 32px Trebuchet MS, sans-serif";
+        ctx.fillText("PAUSED", WIDTH / 2, 205);
+        ctx.fillStyle = "#dce6d7";
+        ctx.font = "15px Trebuchet MS, sans-serif";
+        ctx.fillText("P / ESC  ·  RESUME", WIDTH / 2, 272);
+        ctx.fillText("R  ·  RESTART COVE", WIDTH / 2, 307);
+        ctx.fillStyle = "#a9c7bc";
+        ctx.font = "12px Trebuchet MS, sans-serif";
+        ctx.fillText("WASD MOVE  ·  SPACE FRICTION  ·  Q/E WHEELS  ·  F PORTAL", WIDTH / 2, 355);
+        ctx.fillText("H HIGH CONTRAST  ·  J REDUCED SHAKE", WIDTH / 2, 382);
+        ctx.fillText("CLICK HERE OR PRESS P TO RESUME", WIDTH / 2, 430);
+      } else {
+        ctx.fillStyle = "#ffe28a";
+        ctx.font = "bold 32px Trebuchet MS, sans-serif";
+        ctx.fillText("COVE CLEARED", WIDTH / 2, 220);
+        ctx.fillStyle = "#dce6d7";
+        ctx.font = "14px Trebuchet MS, sans-serif";
+        ctx.fillText(gameState.levelIndex < levels.length - 1 ? "ENTER  ·  NEXT COVE" : "ENTER  ·  RETURN TO THE MAP", WIDTH / 2, 282);
+        ctx.fillText("ROOM TIME  " + Math.floor(gameState.roomElapsed) + "s", WIDTH / 2, 314);
+        ctx.fillStyle = "#a9c7bc";
+        ctx.font = "12px Trebuchet MS, sans-serif";
+        ctx.fillText("ESC  ·  COVE MAP", WIDTH / 2, 356);
+      }
+      ctx.textAlign = "left";
     }
 
     function drawMessageBanner(title, subtitle, color) {
@@ -1119,6 +1209,38 @@
       activeRig = null;
       warpNotice = 0;
       gameState.softLocked = false;
+    }
+
+    function startLevel(index) {
+      gameState.selectedLevel = index;
+      loadLevel(index);
+      gameState.mode = "playing";
+    }
+
+    function advanceAfterWin() {
+      if (gameState.levelIndex < levels.length - 1) startLevel(gameState.levelIndex + 1);
+      else gameState.mode = "title";
+    }
+
+    function handleCanvasClick(event) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * WIDTH / rect.width;
+      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      if (gameState.mode === "title") {
+        if (y >= 240 && y <= 370) {
+          const index = Math.floor((x - 70) / 164);
+          if (index >= 0 && index < levels.length) gameState.selectedLevel = index;
+        } else if (y >= 390 && y <= 470) startLevel(gameState.selectedLevel);
+      } else if (gameState.mode === "paused") {
+        if (y >= 250 && y <= 290) gameState.mode = "playing";
+        else if (y >= 290 && y <= 325) resetRoom();
+        else if (y >= 410 && y <= 450) gameState.mode = "playing";
+      } else if (gameState.mode === "complete") {
+        if (y >= 260 && y <= 330) advanceAfterWin();
+        else if (y >= 340 && y <= 380) gameState.mode = "title";
+      } else if (gameState.mode === "playing" && x > WIDTH - 90 && y < 80) {
+        gameState.mode = "paused";
+      }
     }
 
     function resetRoom() {
