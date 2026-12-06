@@ -1,18 +1,28 @@
-# Brine & Brass: The Drowned Planisphere
+# Brine & Brass: Tidepool Planisphere
 
-A self-contained HTML5 canvas game about a keeper exploring a moon-tide cove, aligning three submerged star wheels, and opening their sky portals. The game has no build step or external dependencies.
+A self-contained HTML5 canvas game about a keeper exploring five moon-tide coves, aligning submerged star wheels, and opening one-way sky portals. The game has no build step, external assets, or dependencies.
 
 ## Play
 
-Open `index.html` in a modern desktop browser.
+Open `index.html` in a modern browser. Choose an unlocked cove from the title map.
 
-- Move: **WASD** or **Arrow keys**
+- Move: **WASD**, **Arrow keys**, or click/tap a destination
 - Switch between silt grip and brine glide: **Space** or **Shift**
 - Turn the nearby planisphere wheel: **Q** (counterclockwise) / **E** (clockwise)
+- Warp from an opened portal: **F** while standing near it
+- Pause / resume: **P** or **Escape**
+- Quick reset: **R** (also shown if a route becomes soft-locked)
+- High contrast: **H** · Reduced screen shake: **J**
 - Align a constellation, then hold still while its 0.4-second lock-in arc completes
-- Align all three rigs to open all portals
+- Align every rig in the cove to complete its constellation
 
-High friction damps movement quickly and stabilizes wheel turning. Zero friction preserves momentum, makes eddy currents stronger, and pushes the keeper backward while turning a wheel unless braced against a rock. Tide blockers rise when the tide is at least 65% receded.
+High friction damps movement quickly and stabilizes wheel turning. Zero friction preserves momentum, strengthens eddy currents, and pushes the keeper backward while turning an unbraced wheel. Foam and warning rings telegraph route closures; sandbars and whirlpool gates activate once the tide is at least 65% receded. Linked rigs counter-rotate, and opened portals provide a one-way shortcut. Completion time and friction toggles are tracked per room; best times, star ratings, and unlocked coves are saved locally.
+
+Audio is synthesized with the Web Audio API after the first user input. If browser storage or audio is unavailable, the game remains playable.
+
+## Packaging
+
+All game code and styling are inline in `index.html`; `README.md` is the only companion project file. A fixed 120 Hz simulation step and pre-rendered static background/rock layers keep play consistent across display refresh rates.
 
 ## Implemented phases
 
@@ -31,3 +41,18 @@ High friction damps movement quickly and stabilizes wheel turning. Zero friction
 13. Continuous moon-tide cycle and receding shoreline
 14. Directional eddy-current force zones
 15. Tide-triggered sandbar and whirlpool blockers
+16. Eddy foam, animated arrows, and pre-seal warning rings
+17. Linked planisphere rigs with half-speed counter-rotation
+18. One-way starlight portal warps
+19. Minimal HUD with moon gauge, friction badge, portal stars, and timer
+20. Five handcrafted cove rooms with escalating rig and eddy layouts
+21. Room completion, soft-lock warning, and quick reset
+22. Procedural Web Audio friction, ratchet, alignment, and tide cues
+23. Water caustics, kelp, plankton, and portal constellation lines
+24. Title map, level selection, and pause overlay
+25. Moon-tide par scoring and 1–3 star ratings
+26. High-contrast shapes, blocker outlines, and reduced-shake option
+27. Mouse/touch movement and buffered wheel input
+28. LocalStorage progress, unlock, best-time, and star persistence
+29. Cached static cove art and fixed-step simulation
+30. Five-room tuning and single-file production packaging

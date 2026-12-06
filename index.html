@@ -307,7 +307,7 @@
       gameState.tideLevel = (1 - Math.cos(gameState.tideTimer / gameState.tidePeriod * Math.PI * 2)) / 2;
       warpNotice = Math.max(0, warpNotice - delta);
       if (gameState.mode === "playing") gameState.roomElapsed += delta;
-      const warningActive = secondsUntilRouteSeals() <= 3 && !blockersAreActive();
+      const warningActive = tideBlockers.length > 0 && secondsUntilRouteSeals() <= 3 && !blockersAreActive();
       if (warningActive && !warningWasActive) playTideSwell();
       warningWasActive = warningActive;
       for (const mote of plankton) {
@@ -656,6 +656,9 @@
       ctx.font = "bold 12px Trebuchet MS, sans-serif";
       ctx.fillText(gameState.frictionMode === "high" ? "SILT GRIP" : "BRINE GLIDE", 304, 51);
 
+      ctx.fillStyle = "#b9d1c5";
+      ctx.font = "11px Trebuchet MS, sans-serif";
+      ctx.fillText("COVE 0" + (gameState.levelIndex + 1) + " · " + gameState.levelName, 480, 24);
       ctx.fillStyle = "#e3c982";
       ctx.font = "600 11px Trebuchet MS, sans-serif";
       ctx.fillText("PORTALS", 508, 24);
@@ -672,7 +675,7 @@
       ctx.fillStyle = "#f0dfb0";
       ctx.font = "bold 19px monospace";
       ctx.fillText(minutes + ":" + seconds, WIDTH - 24, 52);
-      if (secondsUntilRouteSeals() <= 3 && !blockersAreActive()) {
+      if (tideBlockers.length > 0 && secondsUntilRouteSeals() <= 3 && !blockersAreActive()) {
         ctx.fillStyle = "#ffb54d";
         ctx.font = "bold 10px Trebuchet MS, sans-serif";
         ctx.fillText("ROUTE SEALING SOON", WIDTH - 170, 69);
@@ -954,7 +957,7 @@
 
     function drawSealWarnings() {
       const secondsLeft = secondsUntilRouteSeals();
-      if (secondsLeft > 3 || blockersAreActive()) return;
+      if (!tideBlockers.length || secondsLeft > 3 || blockersAreActive()) return;
       const pulse = 0.45 + Math.sin(gameState.tideTimer * 10) * 0.25;
       for (const blocker of tideBlockers) {
         ctx.save();
@@ -1322,6 +1325,7 @@
         if (y >= 260 && y <= 330) advanceAfterWin();
         else if (y >= 340 && y <= 380) gameState.mode = "title";
       } else if (gameState.mode === "playing" && x > WIDTH - 90 && y < 80) {
+        moveTarget = null;
         gameState.mode = "paused";
       }
     }
@@ -1343,7 +1347,7 @@
           playRatchet();
           return;
         }
-        moveTarget = { x: clickedRig.x, y: clickedRig.y + clickedRig.outerRadius + 30 };
+        moveTarget = { x: clickedRig.x, y: clickedRig.y + clickedRig.outerRadius + 10 };
         return;
       }
       moveTarget = {
