@@ -116,7 +116,8 @@
       { type: "sandbar", x: 566, y: 206, width: 122, height: 20 },
       { type: "whirlpool", x: 691, y: 356, width: 20, height: 104 }
     ];
-    const blockersAreActive = () => gameState.tideLevel >= 0.65;
+    const ROUTE_SEAL_TIDE = 0.65;
+    const blockersAreActive = () => gameState.tideLevel >= ROUTE_SEAL_TIDE;
     const seaStacks = [
       { x: 247, y: 222, radius: 39 },
       { x: 712, y: 218, radius: 47 },
@@ -265,6 +266,7 @@
       }
       drawShoreline();
       drawEddies();
+      drawSealWarnings();
       ctx.fillStyle = "#cfb879";
       ctx.font = "600 14px Trebuchet MS, sans-serif";
       ctx.fillText("THE COVE — LOW MOON RISING", 24, 32);
@@ -420,10 +422,20 @@
           ctx.arc(eddy.x, eddy.y, eddy.radius * (0.32 + ring * 0.24) + pulse, eddy.angle - 0.9, eddy.angle + 0.9);
           ctx.stroke();
         }
+        ctx.strokeStyle = "rgba(224, 245, 220, .28)";
+        ctx.lineWidth = 2;
+        const foamOffset = (gameState.tideTimer * 24) % 18;
+        for (let line = 0; line < 3; line++) {
+          const radius = eddy.radius * 0.72 + line * 5 + foamOffset * 0.18;
+          ctx.beginPath();
+          ctx.arc(eddy.x, eddy.y, radius, eddy.angle - 1.15 + line * 0.08, eddy.angle - 0.25 + line * 0.08);
+          ctx.stroke();
+        }
         const ax = eddy.x + Math.cos(eddy.angle) * eddy.radius * 0.56;
         const ay = eddy.y + Math.sin(eddy.angle) * eddy.radius * 0.56;
         ctx.save();
-        ctx.translate(ax, ay);
+        const arrowTravel = Math.sin(gameState.tideTimer * 3 + eddy.angle) * 9;
+        ctx.translate(ax + Math.cos(eddy.angle) * arrowTravel, ay + Math.sin(eddy.angle) * arrowTravel);
         ctx.rotate(eddy.angle);
         ctx.fillStyle = "rgba(133, 239, 218, .68)";
         ctx.beginPath();
@@ -435,6 +447,38 @@
         ctx.fill();
         ctx.restore();
       }
+    }
+
+    function secondsUntilRouteSeals() {
+      const thresholdPhase = Math.acos(1 - ROUTE_SEAL_TIDE * 2);
+      const phase = gameState.tideTimer / gameState.tidePeriod * Math.PI * 2;
+      const remainingPhase = phase < thresholdPhase
+        ? thresholdPhase - phase
+        : Math.PI * 2 - phase + thresholdPhase;
+      return remainingPhase / (Math.PI * 2) * gameState.tidePeriod;
+    }
+
+    function drawSealWarnings() {
+      const secondsLeft = secondsUntilRouteSeals();
+      if (secondsLeft > 3 || blockersAreActive()) return;
+      const pulse = 0.45 + Math.sin(gameState.tideTimer * 10) * 0.25;
+      for (const blocker of tideBlockers) {
+        ctx.save();
+        ctx.globalAlpha = pulse * (1 - secondsLeft / 4.5);
+        ctx.strokeStyle = secondsLeft < 1.2 ? "#ff6255" : "#ffb54d";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.roundRect(blocker.x - 7, blocker.y - 7, blocker.width + 14, blocker.height + 14, 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      ctx.fillStyle = "#ffcc70";
+      ctx.font = "bold 11px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CURRENTS TURN IN " + secondsLeft.toFixed(1) + "s  ·  PREPARE TO GLIDE", WIDTH / 2, HEIGHT - 24);
+      ctx.textAlign = "left";
     }
 
     function spawnPortal(rig) {
