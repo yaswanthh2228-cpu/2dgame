@@ -42,7 +42,7 @@
       background: #102b32;
       box-shadow: 0 0 0 5px #111f24, 0 20px 70px #000b, inset 0 0 30px #0008;
     }
-    canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; touch-action: none; }
     .hint {
       margin: 12px 4px 0;
       color: #96aaa3;
@@ -245,6 +245,8 @@
     let audioMaster = null;
     let lastRatchetAt = 0;
     let warningWasActive = false;
+    let moveTarget = null;
+    let spinBuffer = { direction: 0, remaining: 0 };
     window.addEventListener("keydown", (event) => {
       const key = event.key.toLowerCase();
       if (gameState.mode === "title") {
@@ -254,8 +256,6 @@
         if (key === "enter" || event.code === "Space") startLevel(gameState.selectedLevel);
         return;
       }
-      if (key === "h") accessibility.highContrast = !accessibility.highContrast;
-      if (key === "j") accessibility.reduceShake = !accessibility.reduceShake;
       if (gameState.mode === "paused") {
         if (key === "escape" || key === "p") gameState.mode = "playing";
         if (key === "r") resetRoom();
@@ -273,6 +273,8 @@
         keys.clear();
         return;
       }
+      if (key === "h") accessibility.highContrast = !accessibility.highContrast;
+      if (key === "j") accessibility.reduceShake = !accessibility.reduceShake;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
       if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
@@ -280,12 +282,16 @@
         playFrictionWhoosh();
       }
       if (!event.repeat && ["q", "e"].includes(event.key.toLowerCase())) playRatchet();
+      if (!event.repeat && ["q", "e"].includes(key)) {
+        spinBuffer = { direction: key === "e" ? 1 : -1, remaining: 0.25 };
+      }
       if (!event.repeat && event.key.toLowerCase() === "f") warpThroughPortal();
       if (!event.repeat && event.key.toLowerCase() === "r") resetRoom();
       keys.add(event.key.toLowerCase());
     });
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
     canvas.addEventListener("click", handleCanvasClick);
+    canvas.addEventListener("pointerdown", handlePointerControl);
     let previousTime = 0;
     let dt = 0;
     let screenShake = 0;
@@ -304,8 +310,26 @@
         mote.y += Math.sin(gameState.tideTimer + mote.phase) * 3 * delta;
         if (mote.x > WIDTH + 8) mote.x = -8;
       }
-      const horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
-      const vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+      let horizontal = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
+      let vertical = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
+      spinBuffer.remaining = Math.max(0, spinBuffer.remaining - delta);
+      if (moveTarget) {
+        const dx = moveTarget.x - player.x;
+        const dy = moveTarget.y - player.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < 18) {
+          moveTarget = null;
+          if (gameState.frictionMode === "high") {
+            player.vx = 0;
+            player.vy = 0;
+          }
+          horizontal = 0;
+          vertical = 0;
+        } else {
+          horizontal = dx / distance;
+          vertical = dy / distance;
+        }
+      }
       const magnitude = Math.hypot(horizontal, vertical) || 1;
       player.ax = horizontal / magnitude * 620;
       player.ay = vertical / magnitude * 620;
@@ -352,9 +376,13 @@
       resolveCollisions();
       activeRig = rigs.find((rig) => Math.hypot(player.x - rig.x, player.y - rig.y) < rig.interactionRadius) || null;
       if (activeRig && !activeRig.aligned) {
-        const rotation = Number(keys.has("e")) - Number(keys.has("q"));
-        const spinRate = rotation * delta * 1.8;
+        const heldRotation = Number(keys.has("e")) - Number(keys.has("q"));
+        const bufferedRotation = spinBuffer.remaining > 0 ? spinBuffer.direction : 0;
+        const rotation = heldRotation || bufferedRotation;
+        const bufferedTap = !heldRotation && bufferedRotation !== 0;
+        const spinRate = bufferedTap ? rotation * 0.32 : rotation * delta * 1.8;
         activeRig.maskAngle += spinRate;
+        if (!heldRotation && bufferedRotation) spinBuffer.remaining = 0;
         const linkedRig = rigs.find((rig) => rig.id === activeRig.linkedRigId);
         if (linkedRig && !linkedRig.aligned) linkedRig.maskAngle -= spinRate * 0.5;
         if (gameState.frictionMode === "zero" && rotation !== 0 && !isBracedAgainstRock()) {
@@ -1233,6 +1261,8 @@
       particles.length = 0;
       activeRig = null;
       warpNotice = 0;
+      moveTarget = null;
+      spinBuffer = { direction: 0, remaining: 0 };
       gameState.softLocked = false;
     }
 
@@ -1268,6 +1298,32 @@
       } else if (gameState.mode === "playing" && x > WIDTH - 90 && y < 80) {
         gameState.mode = "paused";
       }
+    }
+
+    function handlePointerControl(event) {
+      if (gameState.mode !== "playing") return;
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * WIDTH / rect.width;
+      const y = (event.clientY - rect.top) * HEIGHT / rect.height;
+      const clickedRig = rigs.find((rig) => Math.hypot(x - rig.x, y - rig.y) <= rig.outerRadius + 10);
+      if (clickedRig && !clickedRig.aligned) {
+        const nearby = Math.hypot(player.x - clickedRig.x, player.y - clickedRig.y) < clickedRig.interactionRadius;
+        if (nearby) {
+          const direction = x < clickedRig.x ? -1 : 1;
+          clickedRig.maskAngle += direction * 0.32;
+          const linked = rigs.find((rig) => rig.id === clickedRig.linkedRigId);
+          if (linked && !linked.aligned) linked.maskAngle -= direction * 0.16;
+          playRatchet();
+          return;
+        }
+        moveTarget = { x: clickedRig.x, y: clickedRig.y + clickedRig.outerRadius + 30 };
+        return;
+      }
+      moveTarget = {
+        x: Math.max(player.radius + 2, Math.min(WIDTH - player.radius - 2, x)),
+        y: Math.max(player.radius + 82, Math.min(HEIGHT - player.radius - 2, y))
+      };
     }
 
     function resetRoom() {
