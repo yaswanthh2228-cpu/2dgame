@@ -106,6 +106,9 @@
     const keys = new Set();
     window.addEventListener("keydown", (event) => {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+      if (!event.repeat && (event.code === "Space" || event.key === "Shift")) {
+        gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
+      }
       keys.add(event.key.toLowerCase());
     });
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -121,6 +124,9 @@
       player.ay = vertical / magnitude * 620;
       player.vx += player.ax * delta;
       player.vy += player.ay * delta;
+      const damping = gameState.frictionMode === "high" ? Math.exp(-7.5 * delta) : Math.exp(-0.035 * delta);
+      player.vx *= damping;
+      player.vy *= damping;
       const speed = Math.hypot(player.vx, player.vy);
       if (speed > 245) {
         player.vx = player.vx / speed * 245;
