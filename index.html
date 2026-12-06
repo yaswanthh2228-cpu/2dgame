@@ -189,6 +189,13 @@
       if (activeRig) {
         const rotation = Number(keys.has("e")) - Number(keys.has("q"));
         activeRig.maskAngle += rotation * delta * 1.8;
+        if (gameState.frictionMode === "zero" && rotation !== 0 && !isBracedAgainstRock()) {
+          const dx = player.x - activeRig.x;
+          const dy = player.y - activeRig.y;
+          const distance = Math.hypot(dx, dy) || 1;
+          player.vx += dy / distance * rotation * 110 * delta;
+          player.vy -= dx / distance * rotation * 110 * delta;
+        }
       }
       if (Math.hypot(player.vx, player.vy) > 5) player.facing = Math.atan2(player.vy, player.vx);
     }
@@ -433,6 +440,18 @@
           }
         }
       }
+    }
+
+    function isBracedAgainstRock() {
+      for (const stack of seaStacks) {
+        if (Math.hypot(player.x - stack.x, player.y - stack.y) <= player.radius + stack.radius + 3) return true;
+      }
+      for (const box of rockBumpers) {
+        const x = Math.max(box.x, Math.min(box.x + box.width, player.x));
+        const y = Math.max(box.y, Math.min(box.y + box.height, player.y));
+        if (Math.hypot(player.x - x, player.y - y) <= player.radius + 3) return true;
+      }
+      return false;
     }
 
     function collisionFeedback(nx, ny, incomingSpeed) {
