@@ -119,16 +119,19 @@
       {
         x: 480, y: 158, outerRadius: 58, interactionRadius: 86,
         maskAngle: -0.8, targetAngle: 0.52, cutoutAngles: [],
+        lockProgress: 0, aligned: false, tolerance: 0.1,
         stars: [{ x: -18, y: -14 }, { x: 19, y: -9 }, { x: 8, y: 18 }]
       },
       {
         x: 456, y: 468, outerRadius: 49, interactionRadius: 78,
         maskAngle: 1.15, targetAngle: -0.68, cutoutAngles: [],
+        lockProgress: 0, aligned: false, tolerance: 0.1,
         stars: [{ x: -16, y: 10 }, { x: 0, y: -18 }, { x: 17, y: 9 }]
       },
       {
         x: 822, y: 322, outerRadius: 47, interactionRadius: 76,
         maskAngle: 2.2, targetAngle: 0.92, cutoutAngles: [],
+        lockProgress: 0, aligned: false, tolerance: 0.1,
         stars: [{ x: -14, y: -8 }, { x: 14, y: -15 }, { x: 5, y: 16 }]
       }
     ];
@@ -186,7 +189,7 @@
       player.y += player.vy * delta;
       resolveCollisions();
       activeRig = rigs.find((rig) => Math.hypot(player.x - rig.x, player.y - rig.y) < rig.interactionRadius) || null;
-      if (activeRig) {
+      if (activeRig && !activeRig.aligned) {
         const rotation = Number(keys.has("e")) - Number(keys.has("q"));
         activeRig.maskAngle += rotation * delta * 1.8;
         if (gameState.frictionMode === "zero" && rotation !== 0 && !isBracedAgainstRock()) {
@@ -195,6 +198,19 @@
           const distance = Math.hypot(dx, dy) || 1;
           player.vx += dy / distance * rotation * 110 * delta;
           player.vy -= dx / distance * rotation * 110 * delta;
+        }
+      }
+      for (const rig of rigs) {
+        if (rig.aligned) continue;
+        if (Math.abs(angleDifference(rig.maskAngle, rig.targetAngle)) <= rig.tolerance) {
+          rig.lockProgress += delta;
+          if (rig.lockProgress >= 0.4) {
+            rig.lockProgress = 0.4;
+            rig.maskAngle = rig.targetAngle;
+            rig.aligned = true;
+          }
+        } else {
+          rig.lockProgress = 0;
         }
       }
       if (Math.hypot(player.vx, player.vy) > 5) player.facing = Math.atan2(player.vy, player.vx);
@@ -319,10 +335,11 @@
         }
         ctx.closePath();
         ctx.stroke();
+        const alignedNow = Math.abs(angleDifference(rig.maskAngle, rig.targetAngle)) <= rig.tolerance;
         for (const star of rig.stars) {
-          ctx.fillStyle = "#c8f2d9";
-          ctx.shadowColor = "#8fffea";
-          ctx.shadowBlur = 7;
+          ctx.fillStyle = alignedNow ? "#fff0a8" : "#c8f2d9";
+          ctx.shadowColor = alignedNow ? "#ffe782" : "#8fffea";
+          ctx.shadowBlur = alignedNow ? 14 : 7;
           ctx.beginPath();
           ctx.arc(star.x, star.y, 3, 0, Math.PI * 2);
           ctx.fill();
@@ -367,6 +384,20 @@
           ctx.font = "11px Trebuchet MS, sans-serif";
           ctx.textAlign = "center";
           ctx.fillText("Q / E  ·  TURN", rig.x, rig.y + rig.outerRadius + 24);
+          ctx.textAlign = "left";
+        }
+        if (rig.aligned || rig.lockProgress > 0) {
+          ctx.strokeStyle = rig.aligned ? "#ffe28a" : "#8fe8d2";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(rig.x, rig.y, rig.outerRadius + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (rig.aligned ? 1 : rig.lockProgress / 0.4));
+          ctx.stroke();
+        }
+        if (rig.aligned) {
+          ctx.fillStyle = "#ffe28a";
+          ctx.font = "bold 10px Trebuchet MS, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("LOCKED", rig.x, rig.y - rig.outerRadius - 8);
           ctx.textAlign = "left";
         }
       }
@@ -452,6 +483,10 @@
         if (Math.hypot(player.x - x, player.y - y) <= player.radius + 3) return true;
       }
       return false;
+    }
+
+    function angleDifference(angle, target) {
+      return Math.atan2(Math.sin(angle - target), Math.cos(angle - target));
     }
 
     function collisionFeedback(nx, ny, incomingSpeed) {
