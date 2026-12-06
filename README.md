@@ -1,6 +1,6 @@
 # Brine & Brass: Tidepool Planisphere
 
-A self-contained HTML5 canvas game about a keeper exploring five moon-tide coves, aligning submerged star wheels, and opening one-way sky portals. The game has no build step, external assets, or dependencies.
+A browser-based HTML5 canvas game about a keeper exploring five moon-tide coves, aligning submerged star wheels, and opening one-way sky portals. There is no build step, external asset, or third-party dependency.
 
 ## Play
 
@@ -20,9 +20,13 @@ High friction damps movement quickly and stabilizes wheel turning. Zero friction
 
 Audio is synthesized with the Web Audio API after the first user input. If browser storage or audio is unavailable, the game remains playable.
 
-## Packaging
+## Project files
 
-All game code and styling are inline in `index.html`; `README.md` is the only companion project file. A fixed 120 Hz simulation step and pre-rendered static background/rock layers keep play consistent across display refresh rates.
+- `index.html` — page structure and canvas
+- `style.css` — coastal framing and responsive layout
+- `script.js` — game state, input, physics, rendering, audio, levels, and persistence
+
+Open `index.html` directly; keep the three files together in the same folder. A fixed 120 Hz simulation step and pre-rendered static background/rock layers keep play consistent across display refresh rates.
 
 ## Implemented phases
 
@@ -55,4 +59,4 @@ All game code and styling are inline in `index.html`; `README.md` is the only co
 27. Mouse/touch movement and buffered wheel input
 28. LocalStorage progress, unlock, best-time, and star persistence
 29. Cached static cove art and fixed-step simulation
-30. Five-room tuning and single-file production packaging
+30. Five-room tuning and final packaging
