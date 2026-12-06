@@ -130,18 +130,21 @@
     ];
     const rigs = [
       {
+        id: "north", linkedRigId: "south",
         x: 480, y: 158, outerRadius: 58, interactionRadius: 86,
         maskAngle: -0.8, targetAngle: 0.52, cutoutAngles: [],
         lockProgress: 0, aligned: false, tolerance: 0.1,
         stars: [{ x: -18, y: -14 }, { x: 19, y: -9 }, { x: 8, y: 18 }]
       },
       {
+        id: "south", linkedRigId: "north",
         x: 456, y: 468, outerRadius: 49, interactionRadius: 78,
         maskAngle: 1.15, targetAngle: -0.68, cutoutAngles: [],
         lockProgress: 0, aligned: false, tolerance: 0.1,
         stars: [{ x: -16, y: 10 }, { x: 0, y: -18 }, { x: 17, y: 9 }]
       },
       {
+        id: "east",
         x: 822, y: 322, outerRadius: 47, interactionRadius: 76,
         maskAngle: 2.2, targetAngle: 0.92, cutoutAngles: [],
         lockProgress: 0, aligned: false, tolerance: 0.1,
@@ -216,7 +219,10 @@
       activeRig = rigs.find((rig) => Math.hypot(player.x - rig.x, player.y - rig.y) < rig.interactionRadius) || null;
       if (activeRig && !activeRig.aligned) {
         const rotation = Number(keys.has("e")) - Number(keys.has("q"));
-        activeRig.maskAngle += rotation * delta * 1.8;
+        const spinRate = rotation * delta * 1.8;
+        activeRig.maskAngle += spinRate;
+        const linkedRig = rigs.find((rig) => rig.id === activeRig.linkedRigId);
+        if (linkedRig && !linkedRig.aligned) linkedRig.maskAngle -= spinRate * 0.5;
         if (gameState.frictionMode === "zero" && rotation !== 0 && !isBracedAgainstRock()) {
           const dx = player.x - activeRig.x;
           const dy = player.y - activeRig.y;
