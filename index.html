@@ -94,7 +94,8 @@
       levelIndex: 0,
       portalsOpened: 0,
       roomElapsed: 0,
-      levelName: "Shell Nursery"
+      levelName: "Shell Nursery",
+      softLocked: false
     };
     const player = {
       x: WIDTH * 0.5,
@@ -236,6 +237,7 @@
         gameState.frictionMode = gameState.frictionMode === "high" ? "zero" : "high";
       }
       if (!event.repeat && event.key.toLowerCase() === "f") warpThroughPortal();
+      if (!event.repeat && event.key.toLowerCase() === "r") resetRoom();
       keys.add(event.key.toLowerCase());
     });
     window.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -244,6 +246,7 @@
     let screenShake = 0;
 
     function update(delta) {
+      if (gameState.mode !== "playing") return;
       gameState.tideTimer = (gameState.tideTimer + delta) % gameState.tidePeriod;
       gameState.tideLevel = (1 - Math.cos(gameState.tideTimer / gameState.tidePeriod * Math.PI * 2)) / 2;
       warpNotice = Math.max(0, warpNotice - delta);
@@ -322,6 +325,11 @@
         } else {
           rig.lockProgress = 0;
         }
+      }
+      gameState.softLocked = isSoftLocked();
+      if (gameState.portalsOpened === rigs.length) {
+        gameState.mode = "complete";
+        gameState.softLocked = false;
       }
       if (Math.hypot(player.vx, player.vy) > 5) player.facing = Math.atan2(player.vy, player.vx);
     }
@@ -402,7 +410,25 @@
       ctx.globalAlpha = 1;
       drawPlayer();
       drawHud();
+      if (gameState.softLocked) drawMessageBanner("CURRENT SEALED THE RETURN PATH", "R  ·  QUICK RESET", "#ffba68");
+      if (gameState.mode === "complete") drawMessageBanner("COVE CLEARED", "THE CONSTELLATION IS OPEN", "#ffe28a");
       ctx.restore();
+    }
+
+    function drawMessageBanner(title, subtitle, color) {
+      ctx.fillStyle = "rgba(7, 18, 24, .92)";
+      ctx.fillRect(WIDTH / 2 - 205, HEIGHT - 72, 410, 52);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(WIDTH / 2 - 205, HEIGHT - 72, 410, 52);
+      ctx.fillStyle = color;
+      ctx.font = "bold 12px Trebuchet MS, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(title, WIDTH / 2, HEIGHT - 50);
+      ctx.fillStyle = "#d9e2d5";
+      ctx.font = "11px Trebuchet MS, sans-serif";
+      ctx.fillText(subtitle, WIDTH / 2, HEIGHT - 31);
+      ctx.textAlign = "left";
     }
 
     function drawHud() {
@@ -926,6 +952,52 @@
       particles.length = 0;
       activeRig = null;
       warpNotice = 0;
+      gameState.softLocked = false;
+    }
+
+    function resetRoom() {
+      loadLevel(gameState.levelIndex);
+      gameState.mode = "playing";
+    }
+
+    function isSoftLocked() {
+      if (!blockersAreActive() || !tideBlockers.length) return false;
+      const remaining = rigs.filter((rig) => !rig.aligned);
+      if (!remaining.length) return false;
+      const caughtInCurrent = eddies.some((eddy) =>
+        Math.hypot(player.x - eddy.x, player.y - eddy.y) < eddy.radius * 0.6
+      );
+      return caughtInCurrent && remaining.every((rig) => !hasOpenRoute(rig));
+    }
+
+    function hasOpenRoute(rig) {
+      const points = [{ x: player.x, y: player.y }, { x: rig.x, y: rig.y }];
+      if (!routeSegmentBlocked(points[0], points[1])) return true;
+      for (const blocker of tideBlockers) {
+        const detours = [
+          { x: blocker.x - 26, y: blocker.y + blocker.height / 2 },
+          { x: blocker.x + blocker.width + 26, y: blocker.y + blocker.height / 2 },
+          { x: blocker.x + blocker.width / 2, y: blocker.y - 26 },
+          { x: blocker.x + blocker.width / 2, y: blocker.y + blocker.height + 26 }
+        ];
+        if (detours.some((point) =>
+          !routeSegmentBlocked(points[0], point) && !routeSegmentBlocked(point, points[1])
+        )) return true;
+      }
+      return false;
+    }
+
+    function routeSegmentBlocked(start, end) {
+      for (let step = 1; step < 20; step++) {
+        const t = step / 20;
+        const x = start.x + (end.x - start.x) * t;
+        const y = start.y + (end.y - start.y) * t;
+        if (tideBlockers.some((blocker) =>
+          x >= blocker.x - player.radius && x <= blocker.x + blocker.width + player.radius &&
+          y >= blocker.y - player.radius && y <= blocker.y + blocker.height + player.radius
+        )) return true;
+      }
+      return false;
     }
 
     function collisionFeedback(nx, ny, incomingSpeed) {
